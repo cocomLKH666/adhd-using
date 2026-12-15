@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADHD 专注助手 - 拆分与打卡</title>
+    <style>
+        :root {
+            --bg-color: #e0f7fa; /* 浅蓝色背景 */
+            --card-bg: #ffffff;
+            --primary-color: #0288d1;
+            --accent-color: #4dd0e1;
+            --text-color: #37474f;
+            --success-color: #66bb6a;
+            --danger-color: #ef5350;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 900px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 卡片通用样式 */
+        .card {
+            background: var(--card-bg);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            transition: transform 0.2s;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: var(--primary-color);
+            font-size: 1.4rem;
+            border-bottom: 2px solid var(--bg-color);
+            padding-bottom: 10px;
+        }
+
+        /* 输入框与按钮 */
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #b2ebf2;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            box-sizing: border-box;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--primary-color);
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            font-weight: bold;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+            width: 100%;
+        }
+
+        /* 左侧：任务拆分器 */
+        .split-result {
+            margin-top: 15px;
+            background: #f1f8e9;
+            padding: 15px;
+            border-radius: 8px;
+            display: none; /* 默认隐藏 */
+        }
+
+        .step-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+
+        .step-icon {
+            margin-right: 10px;
+            color: var(--success-color);
+        }
+
+        .copy-btn {
+            background-color: var(--accent-color);
+            color: white;
+            margin-top: 10px;
+            width: 100%;
+        }
+
+        /* 右侧：打卡板 & 奖励 */
+        .stats-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #e1f5fe;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .points-display {
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #ff9800;
+        }
+
+        .task-list {
+            list-style: none;
+            padding: 0;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .task-item {
+            background: #fff;
+            border: 1px solid #eee;
+            margin-bottom: 8px;
+            padding: 12px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s;
+        }
+
+        .task-item.completed {
+            background-color: #f5f5f5;
+            text-decoration: line-through;
+            color: #aaa;
+            border-left: 5px solid var(--success-color);
+        }
+
+        .check-btn {
+            background-color: var(--success-color);
+            color: white;
+            padding: 5px 12px;
+            font-size: 0.8rem;
+        }
+
+        .delete-btn {
+            background-color: transparent;
+            color: var(--danger-color);
+            margin-left: 5px;
+            font-size: 1.2rem;
+            padding: 0 5px;
+        }
+
+        /* 花园区域 */
+        .garden-area {
+            margin-top: 20px;
+            border-top: 2px dashed #b2ebf2;
+            padding-top: 15px;
+        }
+
+        .forest {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            min-height: 50px;
+        }
+
+        .tree {
+            font-size: 1.5rem;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            100% { transform: scale(1); }
+        }
+
+        .reward-shop {
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #666;
+            background: #fff3e0;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        /* 提示框 */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            pointer-events: none;
+        }
+        
+        .show-toast {
+            opacity: 1;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 左侧：任务拆分管理器 -->
+    <div class="card">
+        <h2>🧩 任务自动拆分器</h2>
+        <p style="font-size: 0.9rem; color: #666;">不知道从何开始？输入一个大任务，我们帮你拆成小步骤。</p>
+        <input type="text" id="bigTaskInput" placeholder="例如：打扫房间、写期末论文...">
+        <button class="btn-primary" onclick="splitTask()">✨ 自动拆分</button>
+        
+        <div id="splitResult" class="split-result">
+            <h4>建议执行步骤：</h4>
+            <div id="stepsContainer"></div>
+            <button class="copy-btn" onclick="sendToBoard()">📋 发送到打卡板</button>
+        </div>
+    </div>
+
+    <!-- 右侧：任务打卡板 -->
+    <div class="card">
+        <h2>✅ 每日打卡板</h2>
+        
+        <div class="stats-bar">
+            <span>当前积分: <span id="score" class="points-display">0</span> 🪙</span>
+            <span>今日完成: <span id="dailyCount">0</span></span>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <input type="text" id="newTaskInput" placeholder="添加新任务..." onkeypress="handleEnter(event)">
+            <button class="btn-primary" style="width: auto;" onclick="addTask()">+</button>
+        </div>
+
+        <ul id="taskList" class="task-list">
+            <!-- 任务列表将在这里生成 -->
+        </ul>
+
+        <div class="garden-area">
+            <h4>🌳 你的专注森林</h4>
+            <p style="font-size: 0.8rem; margin-bottom: 10px;">每完成一个任务，种下一棵树！</p>
+            <div id="forest" class="forest">
+                <!-- 树木图标 -->
+            </div>
+            
+            <div class="reward-shop">
+                <strong>🎁 兑换商店:</strong><br>
+                100分 = 一杯奶茶<br>
+                500分 = 购买心仪的游戏/书籍<br>
+                1000分 = 一次短途旅行基金
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast">操作成功</div>
+
+<script>
+    // 状态管理
+    let tasks = JSON.parse(localStorage.getItem('adhd_tasks')) || [];
+    let points = parseInt(localStorage.getItem('adhd_points')) || 0;
+    let trees = JSON.parse(localStorage.getItem('adhd_trees')) || [];
+
+    // 初始化渲染
+    renderTasks();
+    updateStats();
+    renderForest();
+
+    // --- 功能 1: 任务拆分逻辑 (模拟AI) ---
+    function splitTask() {
+        const input = document.getElementById('bigTaskInput');
+        const task = input.value.trim();
+        if (!task) return showToast("请输入一个任务");
+
+        const resultDiv = document.getElementById('splitResult');
+        const stepsContainer = document.getElementById('stepsContainer');
+        
+        // 模拟智能拆分的关键词库
+        let steps = [];
+        
+        if (task.includes("打扫") || task.includes("清洁")) {
+            steps = ["准备清洁工具（垃圾袋、抹布）", "清理表面杂物", "擦拭灰尘", "吸尘或拖地", "倒垃圾"];
+        } else if (task.includes("写") || task.includes("报告") || task.includes("论文")) {
+            steps = ["打开电脑和文档", "写下标题和三个主要观点", "搜集第一个观点的资料", "撰写第一段草稿", "休息5分钟", "撰写剩余部分", "简单检查错别字"];
+        } else if (task.includes("学习") || task.includes("复习")) {
+            steps = ["整理书桌，只留书本", "设定25分钟倒计时", "阅读第一章/前10页", "做简短笔记", "合上书回忆重点"];
+        } else if (task.includes("邮件") || task.includes("回复")) {
+            steps = ["列出需要回复的人", "起草第一封邮件的大纲", "填写具体内容", "检查附件", "点击发送"];
+        } else {
+            // 通用拆分模板
+            steps = [
+                "准备工作环境（喝水、整理桌面）", 
+                "只做前5分钟（降低心理门槛）", 
+                "完成任务的核心部分", 
+                "检查并完成收尾工作", 
+                "给自己一个小奖励"
+            ];
+        }
+
+        // 渲染拆分结果
+        stepsContainer.innerHTML = '';
+        steps.forEach(step => {
+            const div = document.createElement('div');
+            div.className = 'step-item';
+            div.innerHTML = `<span class="step-icon">🔹</span> ${step}`;
+            stepsContainer.appendChild(div);
+        });
+
+        resultDiv.style.display = 'block';
+        
+        // 临时存储待发送的任务
+        window.tempSplitTasks = steps.map(s => `${task} - ${s}`);
+    }
+
+    function sendToBoard() {
+        if (!window.tempSplitTasks) return;
+        
+        window.tempSplitTasks.forEach(t => {
+            tasks.push({
+                id: Date.now() + Math.random(),
+                text: t,
+                completed: false
+            });
+        });
+        
+        saveData();
+        renderTasks();
+        document.getElementById('splitResult').style.display = 'none';
+        document.getElementById('bigTaskInput').value = '';
+        showToast("已拆分并添加到打卡板！");
+    }
+
+    // --- 功能 2: 打卡板逻辑 ---
+
+    function handleEnter(e) {
+        if (e.key === 'Enter') addTask();
+    }
+
+    function addTask(text = null) {
+        const input = document.getElementById('newTaskInput');
+        const taskText = text || input.value.trim();
+        
+        if (!taskText) return;
+
+        tasks.push({
+            id: Date.now(),
+            text: taskText,
+            completed: false
+        });
+
+        input.value = '';
+        saveData();
+        renderTasks();
+    }
+
+    function toggleTask(id) {
+        const task = tasks.find(t => t.id === id);
+        if (task) {
+            task.completed = !task.completed;
+            
+            if (task.completed) {
+                // 奖励逻辑
+                points += 10;
+                addTree();
+                showToast("任务完成！+10积分 🌱");
+                
+                // 简单的庆祝动画效果（改变背景色一瞬间）
+                document.body.style.backgroundColor = "#b2dfdb";
+                setTimeout(() => {
+                    document.body.style.backgroundColor = "var(--bg-color)";
+                }, 300);
+            } else {
+                // 如果取消完成，扣除积分和树（可选，这里为了鼓励不扣除，或者你可以选择扣除）
+                // points = Math.max(0, points - 10); 
+            }
+            
+            saveData();
+            renderTasks();
+            updateStats();
+        }
+    }
+
+    function deleteTask(id) {
+        tasks = tasks.filter(t => t.id !== id);
+        saveData();
+        renderTasks();
+    }
+
+    function addTree() {
+        const treeEmojis = ['🌲', '🌳', '🌴', '🎋', '🎍'];
+        const randomTree = treeEmojis[Math.floor(Math.random() * treeEmojis.length)];
+        trees.push(randomTree);
+        renderForest();
+    }
+
+    // --- 渲染与存储 ---
+
+    function renderTasks() {
+        const list = document.getElementById('taskList');
+        list.innerHTML = '';
+        
+        // 排序：未完成的在前
+        tasks.sort((a, b) => a.completed - b.completed);
+
+        tasks.forEach(task => {
+            const li = document.createElement('li');
+            li.className = `task-item ${task.completed ? 'completed' : ''}`;
+            li.innerHTML = `
+                <span>${task.text}</span>
+                <div>
+                    <button class="check-btn" onclick="toggleTask(${task.id})">
+                        ${task.completed ? '撤销' : '打卡'}
+                    </button>
+                    <button class="delete-btn" onclick="deleteTask(${task.id})">×</button>
+                </div>
+            `;
+            list.appendChild(li);
+        });
+        
+        // 更新今日计数
+        const completedCount = tasks.filter(t => t.completed).length;
+        document.getElementById('dailyCount').innerText = completedCount;
+    }
+
+    function renderForest() {
+        const forest = document.getElementById('forest');
+        forest.innerHTML = '';
+        trees.forEach(tree => {
+            const span = document.createElement('span');
+            span.className = 'tree';
+            span.innerText = tree;
+            forest.appendChild(span);
+        });
+    }
+
+    function updateStats() {
+        document.getElementById('score').innerText = points;
+    }
+
+    function saveData() {
+        localStorage.setItem('adhd_tasks', JSON.stringify(tasks));
+        localStorage.setItem('adhd_points', points);
+        localStorage.setItem('adhd_trees', JSON.stringify(trees));
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.innerText = msg;
+        toast.classList.add('show-toast');
+        setTimeout(() => {
+            toast.classList.remove('show-toast');
+        }, 2000);
+    }
+</script>
+
+</body>
+</html>
